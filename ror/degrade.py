@@ -1,9 +1,13 @@
 """Real-world image damage for U2: what images go through when they are shared online or re-photographed."""
+import functools
 import random
+import zlib
 from io import BytesIO
 
 import numpy as np
 from PIL import Image, ImageEnhance, ImageFilter
+
+from ror.config import EQUAL_FORMAT_QUALITY, FORMAT_AUDIT
 
 
 def jpeg(img, quality):
@@ -87,3 +91,49 @@ def real_world(img, platform_downsize):
     for _ in range(random.randint(1, 3)):
         img = share_once(img, platform_downsize)
     return img
+
+
+@functools.cache
+def _real_jpeg_qualities():
+    """The JPEG qualities of the real test images, measured by ror.format_check audit."""
+    return np.load(FORMAT_AUDIT / "real_jpeg_qualities.npy")
+
+
+def matched(img, training=False):
+    """Give every image exactly one JPEG pass at a quality real images have, whatever its label.
+
+    Images that arrived as JPEG stay untouched. Any other image is re-saved once as JPEG, at a quality
+    drawn from the real images' qualities: at random in training, fixed per image in tests.
+    """
+    if img.info.get("source_format") == "JPEG":
+        return img
+    qualities = _real_jpeg_qualities()
+    pick = random.randrange(len(qualities)) if training else zlib.crc32(img.tobytes()) % len(qualities)
+    return jpeg(img, int(qualities[pick]))
+
+
+def seeded(damage):
+    """The same random damage for the same image in every session: seeds from the pixels, then restores."""
+
+    def run(img):
+        seed = zlib.crc32(img.tobytes())
+        python_state, numpy_state = random.getstate(), np.random.get_state()
+        random.seed(seed)
+        np.random.seed(seed)
+        try:
+            return damage(img)
+        finally:
+            random.setstate(python_state)
+            np.random.set_state(numpy_state)
+
+    return run
+
+
+def u2v2(img):
+    """U2 v2's training damage: equal file format, then real-world sharing."""
+    return real_world(jpeg(img, EQUAL_FORMAT_QUALITY), platform_downsize=True)
+
+
+def matched_equal(img, training=False):
+    """U4's base image: format-matched, then saved at the equal-format quality."""
+    return jpeg(matched(img, training), EQUAL_FORMAT_QUALITY)

@@ -3,17 +3,11 @@ import numpy as np
 import pandas as pd
 import torch
 
-from ror.config import CHECKPOINTS, GENERATORS, RESULTS, SAMPLE_SEED, TRAIN_GENERATOR, VAL_FRACTION
+from ror.config import CHECKPOINTS, GENERATORS, RESULTS, TRAIN_GENERATOR
+from ror.data import train_val_split  # noqa: F401  (other modules import it from here)
 from ror.features import feature_path
 from ror.head import predict, train_head
 from ror.metrics import score
-
-
-def train_val_split(n_images):
-    """Positions of the training and validation images. Every model uses this one split."""
-    order = np.random.default_rng(SAMPLE_SEED).permutation(n_images)
-    n_val = int(n_images * VAL_FRACTION)
-    return order[n_val:], order[:n_val]
 
 
 def load_train_val(tag, train_view, val_view):

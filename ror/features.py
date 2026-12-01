@@ -32,6 +32,7 @@ class Job:
     views: dict  # view name -> copies per image
     per_class: int | None  # None keeps every image
     tag: str
+    rows: str | None = None  # "val" keeps only the validation images of the training split
 
 
 JOBS = {
@@ -89,7 +90,7 @@ def cache(model, job, generator):
         print(f"{path.name}: cached, skipping")
         return
     labels, image_paths = data.read_index(job.split, generator)
-    rows = np.arange(len(labels)) if job.per_class is None else data.balanced_sample(labels, job.per_class)
+    rows = data.select_rows(labels, job.per_class, job.rows)
     print(f"{path.name}: {len(rows)} images")
     feats = extract(model, (job.split, generator, rows), job.views)
 

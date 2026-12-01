@@ -67,5 +67,21 @@ VIEWS["shared"] = _damaged_then_resized(
     lambda img: degrade.jpeg(degrade.shrink(img, SHARED_SCALE), SHARED_QUALITY)
 )
 
+# Format-matched test, and the fixed-damage validation views for cutoffs and model selection.
+VIEWS["matched"] = _damaged_then_resized(degrade.matched)
+VIEWS["val_u2v2"] = _damaged_then_resized(degrade.seeded(degrade.u2v2))
+VIEWS["robust_val"] = _damaged_then_resized(degrade.matched_equal)
+# U4 training: format-matched images, then U2 v2's sharing damage.
+VIEWS["robust_aug"] = transforms.Compose(
+    [
+        transforms.Lambda(lambda img: degrade.matched_equal(img, training=True)),
+        transforms.Lambda(lambda img: degrade.real_world(img, platform_downsize=True)),
+        _resize,
+        transforms.RandomCrop(CROP),
+        transforms.RandomHorizontalFlip(),
+        _to_tensor,
+    ]
+)
+
 # jpeg95 doubles as the equal-format test: every real and fake image saved the same way.
 DEGRADED_TEST_VIEWS = [f"jpeg{q}" for q in JPEG_QUALITIES] + ["shared"]

@@ -8,7 +8,17 @@ from huggingface_hub import snapshot_download
 from PIL import Image, ImageFile
 from torch.utils.data import Dataset
 
-from ror.config import DATA, HF_REPO, N_TRAIN_SHARDS, SAMPLE_SEED, TEST_PER_CLASS, TRAIN_GENERATOR
+from ror.config import (
+    DATA,
+    HF_REPO,
+    N_TRAIN_SHARDS,
+    SAMPLE_SEED,
+    SMOKE,
+    SMOKE_TRAIN_IMAGES,
+    TEST_PER_CLASS,
+    TRAIN_GENERATOR,
+    VAL_FRACTION,
+)
 
 ImageFile.LOAD_TRUNCATED_IMAGES = True
 
@@ -62,6 +72,25 @@ def balanced_sample(labels, per_class):
     return np.sort(np.concatenate([draw[:per_class] for draw in draws]))
 
 
+def train_val_split(n_images):
+    """Positions of the training and validation images. Every model uses this one split."""
+    order = np.random.default_rng(SAMPLE_SEED).permutation(n_images)
+    n_val = int(n_images * VAL_FRACTION)
+    return order[n_val:], order[:n_val]
+
+
+def select_rows(labels, per_class=None, rows=None):
+    """Rows of one feature or crop set: a balanced sample, every image, or only the validation images."""
+    if per_class is not None:
+        return balanced_sample(labels, per_class)
+    selected = np.arange(len(labels))
+    if SMOKE:
+        selected = np.sort(np.random.default_rng(SAMPLE_SEED).choice(selected, SMOKE_TRAIN_IMAGES, replace=False))
+    if rows == "val":
+        return np.sort(selected[train_val_split(len(selected))[1]])
+    return selected
+
+
 class ViewDataset(Dataset):
     """Decodes each image once and returns one tensor per requested view, stacked."""
 
@@ -79,7 +108,9 @@ class ViewDataset(Dataset):
         if self._images is None:
             self._images = open_table(self.paths).column("image")
         raw = self._images[int(self.rows[i])].as_py()
-        img = Image.open(BytesIO(raw)).convert("RGB")
+        src = Image.open(BytesIO(raw))
+        img = src.convert("RGB")
+        img.info["source_format"] = src.format  # the matched view re-saves only images that are not JPEG
         return torch.stack([view(img) for view in self.views])
 
 

@@ -4,7 +4,9 @@
     python -m ror.u3 train --fusion concat --seed 0        B+U3
     python -m ror.u3 train --fusion gate --seed 0          B+U3 with the learned gate
     python -m ror.patches full                             crops for the full model's training
-    python -m ror.u3 train --fusion gate --seed 0 --full   full model: U3 on top of the trained B+U1+U2
+    python -m ror.u3 train --fusion gate --seed 0 --variant full   full model: U3 on top of the trained B+U1+U2
+    python -m ror.u3 train --fusion gate --seed 0 --variant u2u3   B+U2+U3 (needs the full crops)
+    python -m ror.u3 train --fusion gate --seed 0 --variant u1u3   B+U1+U3 (needs the u3 crops)
 
 B+U3 extends B: CLIP frozen, B's head, B's training augmentation. The full model extends B+U1+U2 of the
 same seed: its LoRA-adapted CLIP (now frozen), its head, U2 v2 damage. In both, the noise head starts
@@ -23,46 +25,58 @@ from torch.nn.utils import parametrize
 from tqdm import tqdm
 
 from ror import patches
-from ror.config import CHECKPOINTS, GENERATORS, RESULTS, TRAIN_GENERATOR, TRAIN_TAG
+from ror.config import CHECKPOINTS, GENERATORS, RESULTS, SMOKE, TRAIN_GENERATOR, TRAIN_TAG
 from ror.device import DEVICE, autocast
 from ror.experiment import summarize, train_val_split
-from ror.features import CLEAN_TAG, DEGRADED_TAG, Job, cache, feature_path
+from ror.features import CLEAN_TAG, DEGRADED_TAG, U2V2_TAG, Job, cache, feature_path
 from ror.metrics import score
 from ror.noise import FusionModel
 from ror.views import DEGRADED_TEST_VIEWS
 
-EPOCHS = 10
-BATCH_SIZE = 128
+EPOCHS = 1 if SMOKE else 10
+BATCH_SIZE = 32 if SMOKE else 128
 NOISE_LR = 1e-3  # branch trained from scratch
 HEAD_LR = 1e-4  # the CLIP head is already trained
 WEIGHT_DECAY = 1e-4
 FULL_RANK = 8  # the U1 rank chosen by the sweep
 
 
+# variant -> the trained LoRA run its CLIP comes from (None = frozen CLIP)
+BACKBONE = {"u3": None, "u2u3": None, "u1u3": f"u1_r{FULL_RANK}", "full": f"u1u2_r{FULL_RANK}"}
+
+
 def setup(variant, seed):
-    """Where each model's CLIP features, crops and starting head come from."""
-    if variant == "u3":
-        return {
-            "clip_train": (feature_path("train", TRAIN_GENERATOR, CLEAN_TAG), "aug", "resize"),
-            "patch_train": ("_u3", "aug", "clean"),
-            "clip_test": CLEAN_TAG,
-            "head": torch.load(CHECKPOINTS / f"retrained_sd14_seed{seed}.pth", map_location="cpu"),
-        }
-    run = f"u1u2_r{FULL_RANK}_seed{seed}"
+    """Where each model's CLIP features, crops and starting head come from.
+
+    u3 and u2u3 extend the frozen-CLIP models B and B+U2; u1u3 and full extend the LoRA models
+    B+U1 and B+U1+U2. Each keeps its starting model's training views and validation view.
+    """
+    backbone = BACKBONE[variant]
+    if backbone is None:
+        tag, view, val_view, head = {
+            "u3": (CLEAN_TAG, "aug", "resize", "retrained_sd14"),
+            "u2u3": (U2V2_TAG, "u2v2_aug", "jpeg95", "u2v2"),
+        }[variant]
+        clip_test = CLEAN_TAG
+        head = torch.load(CHECKPOINTS / f"{head}_seed{seed}.pth", map_location="cpu")
+    else:
+        run = f"{backbone}_seed{seed}"
+        tag, (view, val_view) = f"_{run}", {"u1u3": ("aug", "resize"), "full": ("u2v2_aug", "jpeg95")}[variant]
+        clip_test = f"{TRAIN_TAG}_{run}"
+        head = torch.load(CHECKPOINTS / f"{run}.pt", map_location="cpu")["head"]
     return {
-        "clip_train": (feature_path("train", TRAIN_GENERATOR, f"_{run}"), "u2v2_aug", "jpeg95"),
-        "patch_train": ("_full", "u2v2_aug", "jpeg95"),
-        "clip_test": f"{TRAIN_TAG}_{run}",
-        "head": torch.load(CHECKPOINTS / f"{run}.pt", map_location="cpu")["head"],
+        "clip_train": (feature_path("train", TRAIN_GENERATOR, tag), view, val_view),
+        "patch_train": ("_u3", "aug", "clean") if view == "aug" else ("_full", "u2v2_aug", "jpeg95"),
+        "clip_test": clip_test,
+        "head": head,
     }
 
 
-def adapted_train_features(seed):
-    """The trained B+U1+U2 model's CLIP features for the training images, extracted once."""
+def adapted_train_features(run, views, tag=""):
+    """A trained LoRA model's CLIP features for the training images, extracted once."""
     from ror.u1 import load_u1
 
-    run = f"u1u2_r{FULL_RANK}_seed{seed}"
-    job = Job("train", [TRAIN_GENERATOR], {"u2v2_aug": 4, "jpeg95": 1}, None, f"_{run}")
+    job = Job("train", [TRAIN_GENERATOR], views, None, f"_{run}{tag}")
     if feature_path("train", TRAIN_GENERATOR, job.tag).exists():
         return
     model = load_u1(CHECKPOINTS / f"{run}.pt")
@@ -113,6 +127,13 @@ def val_accuracy(model, val):
     return float(((probs > 0.5) == (val[2].numpy() > 0.5)).mean())
 
 
+@torch.no_grad()
+def starting_val_accuracy(model, val):
+    """Validation accuracy of the model being extended: its head on its CLIP features, no noise branch."""
+    logits = model.clip_head(val[0].float().to(DEVICE)).squeeze(1).cpu()
+    return float(((logits > 0) == (val[2] > 0.5)).float().mean())
+
+
 def train(model, sets, seed, name):
     """Each step pairs a random one of the 4 augmented CLIP copies with a random one of the 4 crops."""
     torch.manual_seed(seed)
@@ -125,6 +146,8 @@ def train(model, sets, seed, name):
     loss_fn = nn.BCEWithLogitsLoss()
 
     log = [{"epoch": 0, "train_loss": float("nan"), "val_acc": val_accuracy(model, sets["val"])}]
+    start = starting_val_accuracy(model, sets["val"])
+    assert abs(log[0]["val_acc"] - start) < 0.003, f"epoch 0 ({log[0]['val_acc']}) is not the starting model ({start})"
     print(f"epoch 0 (= starting model): val acc {log[0]['val_acc']:.4f}")
     best = None
     for epoch in range(1, EPOCHS + 1):
@@ -180,7 +203,9 @@ def evaluate(model, cfg, name, seed):
                           f"{generator}/{protocol}_row": crop_rows, f"{generator}/{protocol}_gate": g}
     results = pd.DataFrame(rows)
     results.to_csv(RESULTS / f"{name}_seed{seed}.csv", index=False)
-    np.savez(RESULTS / f"probs_{name}_seed{seed}.npz", **probs)
+    tmp = RESULTS / f"probs_{name}_seed{seed}.tmp.npz"
+    np.savez(tmp, **probs)
+    tmp.replace(RESULTS / f"probs_{name}_seed{seed}.npz")
     summarize(results)
     if model.fusion == "gate":
         print("\nmean gate (how much the noise branch is used), by test condition:")
@@ -210,15 +235,20 @@ def main():
     parser.add_argument("command", choices=["train", "report"])
     parser.add_argument("--fusion", choices=["concat", "gate"], default="gate")
     parser.add_argument("--seed", type=int, default=0)
-    parser.add_argument("--full", action="store_true", help="U3 on top of the trained B+U1+U2 (the full model)")
+    parser.add_argument("--variant", choices=list(BACKBONE), default="u3", help="the model U3 is added to")
+    parser.add_argument("--full", action="store_true", help="same as --variant full")
     args = parser.parse_args()
     if args.command == "report":
         return report()
 
-    variant = "full" if args.full else "u3"
+    variant = "full" if args.full else args.variant
     name = f"{variant}_{args.fusion}"
-    if args.full:
-        adapted_train_features(args.seed)
+    if (RESULTS / f"probs_{name}_seed{args.seed}.npz").exists():
+        print(f"{name} seed {args.seed}: done, skipping")
+        return
+    if BACKBONE[variant]:
+        views = {"aug": 4, "resize": 1} if variant == "u1u3" else {"u2v2_aug": 4, "jpeg95": 1}
+        adapted_train_features(f"{BACKBONE[variant]}_seed{args.seed}", views)
     cfg = setup(variant, args.seed)
     model = FusionModel(args.fusion, cfg["head"]).to(DEVICE)
     checkpoint = CHECKPOINTS / f"{name}_seed{args.seed}.pt"

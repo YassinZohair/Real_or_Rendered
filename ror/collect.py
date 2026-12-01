@@ -68,7 +68,7 @@ def _seed_predictions(name, seed, generator, protocol):
         probs = np.load(RESULTS / f"probs_u2_{name}_seed{seed}.npz")
         rows = np.load(FEATURES / f"test_{generator}.npz")["row"]
         return rows, probs[f"{generator}/label"], probs[f"{generator}/{protocol}"]
-    if name.startswith("u1"):  # ror.u1: rows are in the run's own feature files
+    if name.startswith(("u1_r", "u1u2_r")):  # ror.u1: rows are in the run's own feature files
         run = f"{name}_seed{seed}" + ("" if clean else "_degraded")
         probs = np.load(RESULTS / f"probs_{run}_{name}_seed{seed}.npz")
         rows = np.load(FEATURES / f"test_{generator}{TRAIN_TAG}_{name}_seed{seed}{'' if clean else '_degraded'}.npz")["row"]
@@ -81,3 +81,34 @@ def training_logs(name):
     """{seed: training log} for a U1 or U3 run, e.g. name="u1_r8"."""
     return {s: pd.read_csv(RESULTS / f"trainlog_{name}_seed{s}.csv") for s in SEEDS
             if (RESULTS / f"trainlog_{name}_seed{s}.csv").exists()}
+
+
+# Final delivery names. Codes are the internal names in file names (ror.zoo); the factors are the three
+# updates (LoRA, sharing augmentation, noise branch) of the 2 x 2 x 2 design.
+FINAL = {
+    # variant: (display name, short label, Milestone 2 code, (lora, aug, noise))
+    "retrained_sd14": ("Frozen CLIP", "Frozen", "B", (0, 0, "none")),
+    "u2v2": ("Frozen CLIP + Sharing Aug", "Frozen+Aug", "B+U2", (0, 1, "none")),
+    "u3": ("Frozen CLIP + Noise", "Frozen+Noise", "B+U3", (0, 0, "noise")),
+    "u2u3": ("Frozen CLIP + Sharing Aug + Noise", "Frozen+Aug+Noise", "B+U2+U3", (0, 1, "noise")),
+    "u4a1": ("Frozen CLIP + Sharing Aug + Noise, format-matched", "A1", "new", (0, 1, "robust")),
+    "u4a2": ("Frozen CLIP + Sharing Aug + Noise, format-matched + consistency", "A2", "new", (0, 1, "robust")),
+    "u4f": ("Frozen CLIP + Sharing Aug + Robust Noise", "Frozen+Aug+RNoise", "new", (0, 1, "robust")),
+    "u1_r8": ("LoRA CLIP", "LoRA", "B+U1", (1, 0, "none")),
+    "u1u2_r8": ("LoRA CLIP + Sharing Aug", "LoRA+Aug", "B+U1+U2", (1, 1, "none")),
+    "u1u3": ("LoRA CLIP + Noise", "LoRA+Noise", "B+U1+U3", (1, 0, "noise")),
+    "full": ("LoRA CLIP + Sharing Aug + Noise", "LoRA+Aug+Noise", "Full", (1, 1, "noise")),
+    "u4l": ("LoRA CLIP + Sharing Aug + Robust Noise", "LoRA+Aug+RNoise", "new", (1, 1, "robust")),
+}
+
+
+def final_models():
+    """Display name -> (model code, factors) for every trained model; each noise variant with its validation-chosen fusion."""
+    from ror import zoo
+
+    trained, out = zoo.codes(), {}
+    for variant, (display, _, _, factors) in FINAL.items():
+        code = _u3_name(variant) if variant in zoo.FUSIONS else variant
+        if code in trained:
+            out[display] = (code, factors)
+    return out

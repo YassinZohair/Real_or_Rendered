@@ -8,6 +8,8 @@ Damage is applied to the whole image first, as for CLIP, then the crop is taken.
 same random augmentation as the CLIP side of their model (B's blur+JPEG, or U2 v2's damage).
 
     python -m ror.patches          crops for B+U3 training, and the clean and damaged test sets
+    python -m ror.patches matched  format-matched test crops, and the validation crops (needs the format audit)
+    python -m ror.patches robust   U4's training pairs (a clean and a damaged crop of the same image)
     python -m ror.patches full     crops for the full model's training (U2 v2 damage)
 """
 import os
@@ -22,7 +24,6 @@ from tqdm import tqdm
 from ror import data, degrade
 from ror.config import (
     DAMAGED_PER_CLASS,
-    EQUAL_FORMAT_QUALITY,
     GENERATORS,
     JPEG_QUALITIES,
     PATCHES,
@@ -58,15 +59,25 @@ def _patch_view(damage, training):
     return transforms.Compose([transforms.Lambda(damage), transforms.Lambda(_pad_to_patch), *crop, _to_uint8])
 
 
-def _u2v2_damage(img):
-    return degrade.real_world(degrade.jpeg(img, EQUAL_FORMAT_QUALITY), platform_downsize=True)
+def _robust_pair(img):
+    """U4's training pair: crops of the format-matched image and of a damaged copy of it, [2, 3, P, P]."""
+    base = degrade.matched_equal(img, training=True)
+    return torch.stack([_random_crop(base), _random_crop(degrade.real_world(base, platform_downsize=True))])
 
+
+_random_crop = transforms.Compose(
+    [transforms.Lambda(_pad_to_patch), transforms.RandomCrop(PATCH), transforms.RandomHorizontalFlip(), _to_uint8]
+)
 
 PATCH_VIEWS = {
     "aug": _patch_view(lambda img: data_augment(img, UNIVFD_OPT), training=True),
-    "u2v2_aug": _patch_view(_u2v2_damage, training=True),
+    "u2v2_aug": _patch_view(degrade.u2v2, training=True),
     "clean": _patch_view(lambda img: img, training=False),
     "shared": _patch_view(lambda img: degrade.jpeg(degrade.shrink(img, SHARED_SCALE), SHARED_QUALITY), False),
+    "matched": _patch_view(degrade.matched, training=False),
+    "val_u2v2": _patch_view(degrade.seeded(degrade.u2v2), training=False),
+    "robust_val": _patch_view(degrade.matched_equal, training=False),
+    "robust": _robust_pair,
 }
 for _quality in JPEG_QUALITIES:
     PATCH_VIEWS[f"jpeg{_quality}"] = _patch_view(lambda img, q=_quality: degrade.jpeg(img, q), training=False)
@@ -77,8 +88,16 @@ JOBS = {
     "full": Job("train", [TRAIN_GENERATOR], {"u2v2_aug": 4, "jpeg95": 1}, None, "_full"),
     "test": Job("test", GENERATORS, {"clean": 1}, TEST_PER_CLASS, ""),
     "test_damaged": Job("test", GENERATORS, {view: 1 for view in DEGRADED_TEST_VIEWS}, DAMAGED_PER_CLASS, "_degraded"),
+    "matched": Job("test", GENERATORS, {"matched": 1}, DAMAGED_PER_CLASS, "_matched"),
+    "val": Job("train", [TRAIN_GENERATOR], {v: 1 for v in ("clean", "shared", "val_u2v2", "robust_val")}, None, "_val", "val"),
+    "robust": Job("train", [TRAIN_GENERATOR], {"robust": 4}, None, "_robust"),
 }
-COMMANDS = {"u3": ["u3", "test", "test_damaged"], "full": ["full", "test", "test_damaged"]}
+COMMANDS = {
+    "u3": ["u3", "test", "test_damaged"],
+    "full": ["full", "test", "test_damaged"],
+    "matched": ["matched", "val"],
+    "robust": ["robust"],
+}
 
 
 def _base(split, generator, tag):
@@ -100,7 +119,7 @@ def cache(job, generator, batch_size=64):
         print(f"{rows_path(job.split, generator, job.tag).name}: cached, skipping")
         return
     labels, _ = data.read_index(job.split, generator)
-    rows = np.arange(len(labels)) if job.per_class is None else data.balanced_sample(labels, job.per_class)
+    rows = data.select_rows(labels, job.per_class, job.rows)
     names = [name for name, count in job.views.items() for _ in range(count)]
     dataset = data.ViewDataset(job.split, generator, rows, views=[PATCH_VIEWS[name] for name in names])
     loader = DataLoader(dataset, batch_size=batch_size, num_workers=NUM_WORKERS)
@@ -108,7 +127,8 @@ def cache(job, generator, batch_size=64):
     PATCHES.mkdir(parents=True, exist_ok=True)
     out, start = {}, 0
     for view, count in job.views.items():
-        shape = (len(rows), count, 3, PATCH, PATCH) if count > 1 else (len(rows), 3, PATCH, PATCH)
+        crop_shape = tuple(dataset[0].shape[1:])  # [3, P, P], or [2, 3, P, P] for U4's pairs
+        shape = (len(rows), count, *crop_shape) if count > 1 else (len(rows), *crop_shape)
         tmp = patch_path(job.split, generator, job.tag, view).with_suffix(".tmp.npy")
         out[view] = (np.lib.format.open_memmap(tmp, mode="w+", dtype=np.uint8, shape=shape), start, count)
         start += count
