@@ -1,4 +1,5 @@
-"""Figures: baseline, U2, and the Milestone 2 comparison of every model (python -m ror.plots m2)."""
+"""Figures: baseline, U2, the Milestone 2 comparison of every model (python -m ror.plots m2), and the final
+delivery's figures, numbers and checks (python -m ror.plots final | check | export_web, in ror.plots_final)."""
 import sys
 
 import matplotlib
@@ -200,6 +201,11 @@ def u2_figures():
 
 
 def main(experiment):
+    if experiment in ("final", "check", "export_web"):
+        from ror.plots_final import main as final_main
+
+        final_main(sys.argv[1:])
+        return
     FIGURES.mkdir(parents=True, exist_ok=True)
     if experiment == "m2":
         from ror.plots_m2 import m2_figures

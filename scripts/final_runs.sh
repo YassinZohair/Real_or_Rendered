@@ -54,6 +54,10 @@ step python -m ror.robust all
 for t in genimage matched genimage_val; do step python -m ror.evalx $t --only u4a1 u4a2 u4f u4l; done
 step python -m ror.calibrate fit
 step python -m ror.final_analysis
+
+# Phase 8: every figure, numbers.json, the manifest and the claim verdicts (CPU, about a minute), then the checks
+step python -m ror.plots final
+step python -m ror.plots check
 echo "##### ALL DONE $(date +%H:%M)"
 }
 run | tee -a "$LOG"
