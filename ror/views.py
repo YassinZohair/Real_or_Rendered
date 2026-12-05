@@ -5,7 +5,7 @@ from types import SimpleNamespace
 from torchvision import transforms
 
 from ror import degrade
-from ror.config import EQUAL_FORMAT_QUALITY, JPEG_QUALITIES, SHARED_QUALITY, SHARED_SCALE, UNIVFD
+from ror.config import EQUAL_FORMAT_QUALITY, JPEG_QUALITIES, UNIVFD
 
 sys.path.insert(0, str(UNIVFD))
 from data.datasets import MEAN, STD, custom_resize, data_augment  # noqa: E402
@@ -63,9 +63,7 @@ VIEWS["u2_aug"] = _u2_training(platform_downsize=False)
 VIEWS["u2v2_aug"] = _u2_training(platform_downsize=True)
 for _quality in JPEG_QUALITIES:
     VIEWS[f"jpeg{_quality}"] = _damaged_then_resized(lambda img, q=_quality: degrade.jpeg(img, q))
-VIEWS["shared"] = _damaged_then_resized(
-    lambda img: degrade.jpeg(degrade.shrink(img, SHARED_SCALE), SHARED_QUALITY)
-)
+VIEWS["shared"] = _damaged_then_resized(degrade.shared)
 
 # Format-matched test, and the fixed-damage validation views for cutoffs and model selection.
 VIEWS["matched"] = _damaged_then_resized(degrade.matched)

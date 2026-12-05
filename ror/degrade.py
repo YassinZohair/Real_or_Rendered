@@ -7,7 +7,7 @@ from io import BytesIO
 import numpy as np
 from PIL import Image, ImageEnhance, ImageFilter
 
-from ror.config import EQUAL_FORMAT_QUALITY, FORMAT_AUDIT
+from ror.config import EQUAL_FORMAT_QUALITY, FORMAT_AUDIT, SHARED_QUALITY, SHARED_SCALE
 
 
 def jpeg(img, quality):
@@ -20,6 +20,11 @@ def jpeg(img, quality):
 def shrink(img, factor):
     w, h = img.size
     return img.resize((max(1, round(w * factor)), max(1, round(h * factor))), Image.BICUBIC)
+
+
+def shared(img):
+    """The test's "shared" condition, as a messaging app does it: half size, then JPEG 75."""
+    return jpeg(shrink(img, SHARED_SCALE), SHARED_QUALITY)
 
 
 def rescale(img, factor):

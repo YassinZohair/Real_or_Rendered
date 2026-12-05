@@ -13,3 +13,4 @@ tqdm
 ftfy
 regex
 gdown
+setuptools<81
