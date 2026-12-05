@@ -35,10 +35,37 @@ table.compare {border-collapse: collapse; width: 100%;}
 table.compare td, table.compare th {padding: 6px 8px; border-bottom: 1px solid #e1e0d9; text-align: left;}
 .card table, .card tr, .card td, .card th {border: none !important; background: transparent;}
 .card tr {border-bottom: 1px solid #e1e0d9 !important;}
+.truth {font-size: 1.05rem; font-weight: 700; margin-right: 8px;}
+.truth-note {color: #52514e; font-size: 0.85rem;}
+#ai-examples > .label, #real-examples > .label {display: none;}
 """
 # Always the light theme, so the recorded and the live demo look the same on any machine.
 LIGHT = ("<script>if (!location.search.includes('__theme')) {const u = new URL(location); "
          "u.searchParams.set('__theme', 'light'); location.replace(u);}</script>")
+# Dragging a thumbnail (from the demo-image list, or from another browser tab) drops a link, not a file, and the
+# image box treats that as "no image" and clears itself. This turns such a drop into a real file drop.
+DROP_LINKS_AS_FILES = """<script>
+document.addEventListener('drop', async (event) => {
+  const dt = event.dataTransfer;
+  if (!dt || dt.files.length) return;  // a real file: leave it to the image box
+  const url = (dt.getData('text/uri-list') || dt.getData('text/plain') || '').split('\\n')[0].trim();
+  if (!/^(https?:|\\/)/.test(url)) return;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+  try {
+    const blob = await (await fetch(url)).blob();
+    if (!blob.type.startsWith('image/')) return;
+    const name = decodeURIComponent(url.split('?')[0].split('/').pop()) || 'image.jpg';
+    const files = new DataTransfer();
+    files.items.add(new File([blob], name, {type: blob.type}));
+    for (const type of ['dragenter', 'dragover', 'drop']) {
+      event.target.dispatchEvent(new DragEvent(type, {bubbles: true, cancelable: true, dataTransfer: files}));
+    }
+  } catch (error) {
+    console.error('could not load the dropped image', error);
+  }
+}, true);
+</script>"""
 
 DETECTORS = {}
 NAMES = {}
@@ -105,9 +132,18 @@ def build():
         with gr.Row():
             with gr.Column(scale=5):
                 image = gr.Image(type="pil", label="Image", height=380, sources=["upload", "clipboard"])
-                if images():
-                    gr.Examples([str(p) for p in images()], inputs=image, label="Demo images", examples_per_page=12)
                 share_button = gr.Button("Simulate sharing", variant="secondary")
+                # The demo images in two groups, so the section an image comes from is its ground truth.
+                ai = [str(p) for p in images() if p.name.startswith("ai_")]
+                real = [str(p) for p in images() if p.name.startswith("real_")]
+                if ai:
+                    gr.Markdown(f"<span class='truth' style='color:{AI_COLOR}'>AI-generated images</span>"
+                                "<span class='truth-note'>ground truth: AI</span>")
+                    gr.Examples(ai, inputs=image, examples_per_page=len(ai), elem_id="ai-examples")
+                if real:
+                    gr.Markdown(f"<span class='truth' style='color:{REAL_COLOR}'>Real photos</span>"
+                                "<span class='truth-note'>ground truth: real</span>")
+                    gr.Examples(real, inputs=image, examples_per_page=len(real), elem_id="real-examples")
             with gr.Column(scale=6):
                 base_card, final_card = gr.HTML(), gr.HTML()
                 with gr.Row():
@@ -132,7 +168,8 @@ def main():
     args = parser.parse_args()
     print("loading models (about 20 s)...")
     DETECTORS.update(load_detectors())
-    build().launch(share=args.share, server_port=args.port, css=CSS, theme=gr.themes.Default(), head=LIGHT)
+    build().launch(share=args.share, server_port=args.port, css=CSS, theme=gr.themes.Default(),
+                  head=LIGHT + DROP_LINKS_AS_FILES)
 
 
 if __name__ == "__main__":
