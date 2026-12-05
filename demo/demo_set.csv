@@ -1,0 +1,41 @@
+image,model,code,condition,p_ai,verdict,confidence,cutoff,gate,cue_blockiness,cue_noise_level,cue_fine_detail
+ai_whatsapp_beach_waves.jpg,Frozen CLIP (baseline),retrained_sd14,as given,0.9925,AI-generated,very likely AI,0.6312,,,,
+ai_whatsapp_beach_waves.jpg,Frozen CLIP (baseline),retrained_sd14,shared,0.9696,AI-generated,very likely AI,0.6312,,,,
+ai_whatsapp_beach_waves.jpg,Final model,u4l,as given,0.9997,AI-generated,very likely AI,0.663,0.7666,1.738,-0.4652,-0.2353
+ai_whatsapp_beach_waves.jpg,Final model,u4l,shared,0.998,AI-generated,very likely AI,0.663,0.7183,1.2917,-0.5038,-0.2707
+ai_whatsapp_cafe_table.jpg,Frozen CLIP (baseline),retrained_sd14,as given,0.8851,AI-generated,likely AI,0.6312,,,,
+ai_whatsapp_cafe_table.jpg,Frozen CLIP (baseline),retrained_sd14,shared,0.7489,AI-generated,likely AI,0.6312,,,,
+ai_whatsapp_cafe_table.jpg,Final model,u4l,as given,0.9622,AI-generated,very likely AI,0.663,0.3318,0.0501,-0.1384,0.069
+ai_whatsapp_cafe_table.jpg,Final model,u4l,shared,0.7569,AI-generated,uncertain,0.663,0.3115,-0.4345,0.531,0.5621
+ai_whatsapp_palm_sunset.jpg,Frozen CLIP (baseline),retrained_sd14,as given,0.9702,AI-generated,very likely AI,0.6312,,,,
+ai_whatsapp_palm_sunset.jpg,Frozen CLIP (baseline),retrained_sd14,shared,0.9433,AI-generated,very likely AI,0.6312,,,,
+ai_whatsapp_palm_sunset.jpg,Final model,u4l,as given,0.9807,AI-generated,very likely AI,0.663,0.9038,-0.5442,0.7754,1.2889
+ai_whatsapp_palm_sunset.jpg,Final model,u4l,shared,0.9747,AI-generated,very likely AI,0.663,0.7129,-0.5597,0.4391,0.8427
+ai_whatsapp_river_city_sunset.jpg,Frozen CLIP (baseline),retrained_sd14,as given,0.9414,AI-generated,very likely AI,0.6312,,,,
+ai_whatsapp_river_city_sunset.jpg,Frozen CLIP (baseline),retrained_sd14,shared,0.802,AI-generated,likely AI,0.6312,,,,
+ai_whatsapp_river_city_sunset.jpg,Final model,u4l,as given,0.9894,AI-generated,very likely AI,0.663,0.3503,2.2676,-1.3343,-0.6036
+ai_whatsapp_river_city_sunset.jpg,Final model,u4l,shared,0.9143,AI-generated,very likely AI,0.663,0.4893,0.2771,-0.4073,0.5633
+ai_whatsapp_sea_rocks_sunset.jpg,Frozen CLIP (baseline),retrained_sd14,as given,0.8564,AI-generated,likely AI,0.6312,,,,
+ai_whatsapp_sea_rocks_sunset.jpg,Frozen CLIP (baseline),retrained_sd14,shared,0.7349,AI-generated,likely AI,0.6312,,,,
+ai_whatsapp_sea_rocks_sunset.jpg,Final model,u4l,as given,0.9901,AI-generated,very likely AI,0.663,0.6069,2.1848,-0.7472,-0.3496
+ai_whatsapp_sea_rocks_sunset.jpg,Final model,u4l,shared,0.8508,AI-generated,likely AI,0.663,0.4663,2.1611,-0.805,-0.3319
+real_whatsapp_beach_sunset.jpg,Frozen CLIP (baseline),retrained_sd14,as given,0.8668,AI-generated,likely AI,0.6312,,,,
+real_whatsapp_beach_sunset.jpg,Frozen CLIP (baseline),retrained_sd14,shared,0.8166,AI-generated,likely AI,0.6312,,,,
+real_whatsapp_beach_sunset.jpg,Final model,u4l,as given,0.9469,AI-generated,very likely AI,0.663,0.4338,1.485,-0.6053,-0.3251
+real_whatsapp_beach_sunset.jpg,Final model,u4l,shared,0.9222,AI-generated,very likely AI,0.663,0.4133,1.2955,-0.4612,-0.1421
+real_whatsapp_garden_sea.jpg,Frozen CLIP (baseline),retrained_sd14,as given,0.1232,Real,likely real,0.6312,,,,
+real_whatsapp_garden_sea.jpg,Frozen CLIP (baseline),retrained_sd14,shared,0.1259,Real,likely real,0.6312,,,,
+real_whatsapp_garden_sea.jpg,Final model,u4l,as given,0.3005,Real,likely real,0.663,0.3262,-0.0631,0.3254,0.0937
+real_whatsapp_garden_sea.jpg,Final model,u4l,shared,0.3183,Real,likely real,0.663,0.3906,0.2878,0.3237,0.233
+real_whatsapp_promenade_sunset.jpg,Frozen CLIP (baseline),retrained_sd14,as given,0.2618,Real,likely real,0.6312,,,,
+real_whatsapp_promenade_sunset.jpg,Frozen CLIP (baseline),retrained_sd14,shared,0.2474,Real,likely real,0.6312,,,,
+real_whatsapp_promenade_sunset.jpg,Final model,u4l,as given,0.5188,Real,likely real,0.663,0.1903,0.6107,0.2578,-0.1257
+real_whatsapp_promenade_sunset.jpg,Final model,u4l,shared,0.2383,Real,likely real,0.663,0.1641,0.7416,0.2954,-0.0032
+real_whatsapp_road_sky.jpg,Frozen CLIP (baseline),retrained_sd14,as given,0.5265,Real,likely real,0.6312,,,,
+real_whatsapp_road_sky.jpg,Frozen CLIP (baseline),retrained_sd14,shared,0.0578,Real,very likely real,0.6312,,,,
+real_whatsapp_road_sky.jpg,Final model,u4l,as given,0.4067,Real,likely real,0.663,0.2263,2.5874,-1.4488,-1.1807
+real_whatsapp_road_sky.jpg,Final model,u4l,shared,0.0006,Real,very likely real,0.663,0.0474,2.109,-1.0719,-0.8969
+real_whatsapp_sea_clouds.jpg,Frozen CLIP (baseline),retrained_sd14,as given,0.9877,AI-generated,very likely AI,0.6312,,,,
+real_whatsapp_sea_clouds.jpg,Frozen CLIP (baseline),retrained_sd14,shared,0.9718,AI-generated,very likely AI,0.6312,,,,
+real_whatsapp_sea_clouds.jpg,Final model,u4l,as given,0.9917,AI-generated,very likely AI,0.663,0.3455,1.637,-0.2773,-0.3542
+real_whatsapp_sea_clouds.jpg,Final model,u4l,shared,0.9795,AI-generated,very likely AI,0.663,0.3499,1.0075,0.0114,0.0233
