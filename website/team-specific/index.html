@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+  <meta name="description" content="Real or Rendered? Detecting AI-generated images that generalize to unseen generators and survive real-world processing">
+  <meta name="author" content="Yassin Zohair, Fady Morcos, Karim Atalla">
+
+  <title>Real or Rendered?</title>
+
+  <!-- Bootstrap core CSS -->
+  <link href="../vendor/bootstrap/css/bootstrap.min.css" rel="stylesheet">
+
+</head>
+
+<body>
+
+  <!-- Navigation -->
+  <nav class="navbar navbar-expand-lg navbar-dark bg-dark static-top">
+    <div class="container">
+      <a class="navbar-brand" href="../home.html">Practical Machine Deep Learning</a>
+      <button class="navbar-toggler" type="button" data-toggle="collapse" data-target="#navbarResponsive" aria-controls="navbarResponsive" aria-expanded="false" aria-label="Toggle navigation">
+        <span class="navbar-toggler-icon"></span>
+      </button>
+      <div class="collapse navbar-collapse" id="navbarResponsive">
+        <ul class="navbar-nav ml-auto">
+          <li class="nav-item active">
+            <a class="nav-link" href="../home.html">Home
+              <span class="sr-only">(current)</span>
+            </a>
+          </li>
+          <li class="nav-item">
+            <a class="nav-link" href="../about.html">About</a>
+          </li>
+          <li class="nav-item">
+            <a class="nav-link" href="../contact.html">Contact</a>
+          </li>
+        </ul>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Page Content -->
+  <div class="container">
+    <div class="row">
+      <div class="col-lg-12 text-center">
+        <h1 class="mt-5">Real or Rendered?</h1>
+        <p class="lead">Detecting AI-generated images that generalize to unseen generators and survive real-world processing</p>
+        <ul class="list-unstyled">
+          <li>Yassin Zohair</li>
+          <li>Fady Morcos</li>
+          <li>Karim Atalla</li>
+        </ul>
+      </div>
+    </div>
+
+
+    <div class="row">
+      <div class="col-lg-12 text-left">
+        <h2 class="mt-5">Problem Statement</h2>
+		<p>
+			Given one image, decide whether a camera took it or an AI image generator made it. The detector outputs P(AI),
+			the probability that the image is AI-generated.
+		</p>
+		<p>
+			On standard benchmarks the problem looks almost solved, but two things break detectors in practice.
+			<b>Unseen generators:</b> new generators appear every few months, and a detector trained on one generator is often
+			close to guessing on others. <b>Real-world processing:</b> images shared online are shrunk and compressed, which
+			erases the fine traces detectors rely on. A third, hidden problem is a <b>shortcut in the data</b>: in the most used
+			dataset every real image is a JPEG and every AI image a PNG, so a detector can learn the file format instead of what
+			makes an image AI-generated.
+		</p>
+
+		<br/> <!-- Empty Line before the image -->
+	    <div class="img-container" align="center"> <!-- Block parent element -->
+      		<img src="resources/images/problem.png" class="img-fluid text-center">
+    	</div>
+    	<br/> <!-- Empty Line after the image -->
+      </div>
+    </div>
+
+    <div class="row">
+      <div class="col-lg-12 text-left">
+        <h2 class="mt-5">Dataset</h2>
+
+        <p>
+			We use <b>GenImage</b> (Zhu et al., NeurIPS 2023): real ImageNet photos and AI images of the same 1,000 object classes
+			from 8 generators. Following the standard protocol, every model is trained on <b>Stable Diffusion v1.4</b> images only
+			and tested on all 8 generators, so 7 of them are generators the model has never seen.
+		</p>
+		<ul>
+		  <li>Training: 10,505 SD v1.4 images (9,455 training, 1,050 held out for validation).</li>
+		  <li>Testing: 2,000 real + 2,000 AI images per generator, drawn at random with a fixed seed (32,000 images).</li>
+		  <li>Every test image is also scored after JPEG compression at quality 95, 75, 50 and 30, after simulated sharing
+		      (half size, then JPEG 75), and in a <b>format-matched</b> version where real and AI images are saved the same way.</li>
+		</ul>
+
+		<br/> <!-- Empty Line before the image -->
+	    <div class="img-container" align="center"> <!-- Block parent element -->
+      		<img src="resources/images/dataset.png" class="img-fluid text-center">
+    	</div>
+    	<br/> <!-- Empty Line after the image -->
+      </div>
+    </div>
+
+    <div class="row">
+      <div class="col-lg-12 text-left">
+        <h2 class="mt-5">Input/Output Examples</h2>
+
+        <p>
+			Input: one image of any size, from any source. Output: P(AI), and the verdict "Real" or "AI-generated" at the
+			model's cutoff, chosen on validation data. The four test images below were picked at random, and are scored by the
+			original model (Frozen CLIP) and by our final model, as given and after simulated sharing. The examples include
+			failures: our final model fixes the false alarm on the dog photo, catches the BigGAN image only before sharing,
+			and misses the GLIDE image, as does the baseline.
+		</p>
+
+		<br/> <!-- Empty Line before the image -->
+	    <div class="img-container" align="center"> <!-- Block parent element -->
+      		<img src="resources/images/examples.png" class="img-fluid text-center">
+    	</div>
+    	<br/> <!-- Empty Line after the image -->
+      </div>
+    </div>
+
+
+    <div class="row">
+      <div class="col-lg-12 text-left">
+        <h2 class="mt-5">State of the art</h2>
+
+        <p>
+			The best published detectors on GenImage (trained on SD v1.4 only) reach 95 to 98% mean accuracy over the 8 generators:
+			PiD (98.0%), C2P-CLIP (95.8%) and OMAT (94.6%). Our baseline, UnivFD, is the standard reference point, but papers
+			report it anywhere from about 64% to 89% depending on how test images are preprocessed (right panel).
+			These numbers use the full training set and full-resolution testing, so every comparison below is against our own
+			reproduction of UnivFD under identical conditions.
+		</p>
+
+		<br/> <!-- Empty Line before the image -->
+	    <div class="img-container" align="center"> <!-- Block parent element -->
+      		<img src="resources/images/state_of_the_art.png" class="img-fluid text-center">
+    	</div>
+    	<br/> <!-- Empty Line after the image -->
+      </div>
+    </div>
+
+    <div class="row">
+      <div class="col-lg-12 text-left">
+        <h2 class="mt-5">Orignial Model from Literature</h2>
+
+        <p>
+			<b>UnivFD</b> (Ojha et al., CVPR 2023) keeps a large pretrained image model, CLIP ViT-L/14, completely frozen and trains
+			a single linear layer on its 768 features. Because CLIP was never trained to spot fakes, its features are general rather
+			than tied to one generator. We reproduced the authors' published numbers within one point using their own code, then
+			retrained the linear layer on our SD v1.4 images: <b>75.1% mean accuracy</b> over the 8 generators (93% on SD v1.4,
+			about 53% on ADM and VQDM). Its errors are missed fakes; real photos are recognized about 90% of the time.
+		</p>
+
+		<br/> <!-- Empty Line before the image -->
+	    <div class="img-container" align="center"> <!-- Block parent element -->
+      		<img src="resources/images/original_model.png" class="img-fluid text-center">
+    	</div>
+    	<br/> <!-- Empty Line after the image -->
+      </div>
+    </div>
+
+    <div class="row">
+      <div class="col-lg-12 text-left">
+        <h2 class="mt-5">Proposed Updates</h2>
+
+        <p>
+			We made four updates. We trained all 8 combinations of the first three plus the U4 models, 3 seeds each, and chose the
+			final model on validation data only, with a rule written down before any U4 test result existed. The final model is
+			<b>LoRA CLIP + Sharing Aug + Robust Noise</b>:
+		</p>
+
+		<br/> <!-- Empty Line before the image -->
+	    <div class="img-container" align="center"> <!-- Block parent element -->
+      		<img src="resources/images/final_model.png" class="img-fluid text-center">
+    	</div>
+    	<br/> <!-- Empty Line after the image -->
+
+		<h5 class="mt-5">Update #1: LoRA CLIP</h5>
+		<p>
+			Small trainable low-rank adapters on the attention layers of CLIP (0.26% of its weights), so the image model itself can
+			adapt to detection without memorizing the training generator. Rank 4, 8 and 16 performed the same, so we kept rank 8.
+			At the fixed 0.5 cutoff LoRA looked no better than the baseline, but it ranks images clearly better (AUC +3.1).
+		</p>
+		<br/> <!-- Empty Line before the image -->
+	    <div class="img-container" align="center"> <!-- Block parent element -->
+      		<img src="resources/images/F13_lora_rank_sweep.png" class="img-fluid text-center">
+    	</div>
+    	<br/> <!-- Empty Line after the image -->
+
+		<h5 class="mt-5">Update #2: Sharing augmentation</h5>
+		<p>
+			Every training image, real or AI, is re-saved in the same format and then damaged the way sharing apps damage images
+			(downsizing, blur, noise, colour shifts, JPEG at quality 30 to 95, one to three rounds). Our first version compressed
+			before shrinking, so it never saw strong JPEG blocks and caught only 66% of SD v1.4 fakes on shared images. Shrinking
+			first, as apps do, raised that to 82% and beat the baseline under every damage level.
+		</p>
+		<br/> <!-- Empty Line before the image -->
+	    <div class="img-container" align="center"> <!-- Block parent element -->
+      		<img src="resources/images/update2_order.png" class="img-fluid text-center">
+    	</div>
+    	<br/> <!-- Empty Line after the image -->
+	    <div class="img-container" align="center"> <!-- Block parent element -->
+      		<img src="resources/images/F12_u2_v1_vs_v2.png" class="img-fluid text-center">
+    	</div>
+    	<br/> <!-- Empty Line after the image -->
+
+		<h5 class="mt-5">Update #3: Noise branch</h5>
+		<p>
+			A second network reads the fine pixel noise that CLIP ignores: a 128 px crop at the image's original resolution, fixed
+			SRM high-pass filters and learned constrained filters, then a small ResNet trained from scratch, fused with CLIP.
+			It gave the largest clean-image gain (82.2% accuracy, AUC 94.3), but two problems appeared: it broke on shared images,
+			and part of its gain was the file format. On a format-matched test it drops from 82.2% to 77.0%.
+		</p>
+		<br/> <!-- Empty Line before the image -->
+	    <div class="img-container" align="center"> <!-- Block parent element -->
+      		<img src="resources/images/F17_clean_vs_matched.png" class="img-fluid text-center">
+    	</div>
+    	<br/> <!-- Empty Line after the image -->
+
+		<h5 class="mt-5">Update #4: Robust noise branch (our main contribution)</h5>
+		<p>
+			The noise branch rebuilt to survive compression, in three parts: <b>format-matched training</b> (every training image
+			gets one JPEG pass at a real-image quality, so the file format carries no label), a <b>consistency loss</b> between clean
+			and damaged crops, and a <b>compression-aware gate</b> that reads three compression cues (blockiness, noise level, fine
+			detail) to decide how much to trust the noise branch. Format-matched training gave most of the gain. The consistency-loss
+			weight tied on validation, so it was kept at 0. On the LoRA backbone the gate learned to turn the noise branch down as
+			compression grows.
+		</p>
+		<br/> <!-- Empty Line before the image -->
+	    <div class="img-container" align="center"> <!-- Block parent element -->
+      		<img src="resources/images/F22_u4_ablation.png" class="img-fluid text-center">
+    	</div>
+    	<br/> <!-- Empty Line after the image -->
+	    <div class="img-container" align="center"> <!-- Block parent element -->
+      		<img src="resources/images/F24_gate_vs_damage.png" class="img-fluid text-center">
+    	</div>
+    	<br/> <!-- Empty Line after the image -->
+      </div>
+    </div>
+
+
+    <div class="row">
+      <div class="col-lg-12 text-left">
+        <h2 class="mt-5">Results</h2>
+
+        <p>
+			Final model against the original model (Frozen CLIP), on exactly the same images (paired test, 3 seeds, cutoff 0.5):
+		</p>
+		<ul>
+		  <li>Clean images: <b>+4.0 accuracy points, +7.9 AUC</b> (79.0% vs 75.1% accuracy; AUC 91.2 vs 83.2).</li>
+		  <li>Shared images: <b>+2.8 accuracy points, +6.7 AUC</b> (72.7% vs 70.1%; AUC 84.7 vs 78.3).</li>
+		  <li>Format-matched images: <b>+1.0 accuracy point, +4.3 AUC</b>.</li>
+		</ul>
+		<p>
+			All three differences are statistically significant (bootstrap 95% confidence intervals exclude zero). No single model
+			wins every test: Frozen CLIP + Noise is best on clean images but the most fragile on shared ones, while the final model
+			has the best AUC on shared images and the most balanced profile. Against the state of the art above, our best clean
+			accuracy (82%) is below the 95 to 98% of the strongest published detectors, which train on far more data.
+		</p>
+
+		<br/> <!-- Empty Line before the image -->
+	    <div class="img-container" align="center"> <!-- Block parent element -->
+      		<img src="resources/images/F28_final_vs_baseline.png" class="img-fluid text-center">
+    	</div>
+    	<br/> <!-- Empty Line after the image -->
+	    <div class="img-container" align="center"> <!-- Block parent element -->
+      		<img src="resources/images/F11_main_table.png" class="img-fluid text-center">
+    	</div>
+    	<br/> <!-- Empty Line after the image -->
+	    <div class="img-container" align="center"> <!-- Block parent element -->
+      		<img src="resources/images/F07_robustness_all.png" class="img-fluid text-center">
+    	</div>
+    	<br/> <!-- Empty Line after the image -->
+      </div>
+    </div>
+
+
+    <div class="row">
+      <div class="col-lg-12 text-left">
+        <h2 class="mt-5">Technical report</h2>
+
+	 	<ul>
+		  <li><b>Programming framework:</b> PyTorch, building on the UnivFD authors' code; scikit-learn for statistics; Gradio for the demo.</li>
+		  <li><b>Training hardware:</b> free Google Colab with one NVIDIA Tesla T4 (15 GB); the demo runs on a laptop (Apple M2).</li>
+		  <li><b>Training time:</b> linear heads train in seconds once CLIP features are cached (12 minutes to cache the training set);
+		      each LoRA run about 9 minutes; each noise-branch and U4 run about 3 to 4 minutes (CLIP frozen, crops cached).
+		      The whole final-delivery run took about 7 hours on one T4, most of it scoring and building the 128 px crops.</li>
+		  <li><b>Number of epochs:</b> linear heads 33 to 47 (early stopping on validation); LoRA 1 epoch; noise branch and U4 10 epochs,
+		      best epoch kept on validation.</li>
+		  <li><b>Time per epoch:</b> under a second for a linear head; about 9 minutes for LoRA (every step runs all of CLIP);
+		      about 20 seconds for the noise branch and U4.</li>
+		  <li><b>Other details and difficulties:</b> every model trained with 3 seeds; all choices (fusion type, loss weight, cutoffs,
+		      final model) made on validation data only. The full training set is 93 GB against a 20 GB course limit, so we trained on
+		      10,505 images. Colab disconnects after about 2 hours, so every step saves its work and can simply be re-run.</li>
+		</ul>
+      </div>
+    </div>
+
+	<div class="row">
+	  <div class="col-lg-12 text-left">
+	    <h2 class="mt-5">Conclusion</h2>
+
+	    <p>
+			Our final model beats the original UnivFD on clean, shared and format-matched images, and the biggest lessons came from
+			checking our own results:
+		</p>
+		<ul>
+		  <li><b>Check for shortcuts.</b> Part of the noise branch's gain was the JPEG-vs-PNG file format; removing that shortcut from the
+		      training data is what made the robust branch work.</li>
+		  <li><b>Accuracy at 0.5 can hide progress.</b> LoRA's gain only showed in AUC; cutoffs fitted on the training generator are
+		      too strict for unseen generators.</li>
+		  <li><b>Simulated damage must match reality.</b> The order of shrinking and compressing decided whether sharing augmentation
+		      helped or hurt.</li>
+		  <li><b>Updates are not additive.</b> All three two-way interactions between the updates were significant.</li>
+		</ul>
+		<p>
+			Future work: test on images actually shared through apps and re-photographed (RRDataset), train on more data and on more
+			than one generator, test the consistency loss, and train LoRA and the robust noise branch jointly.
+		</p>
+
+	  </div>
+	</div>
+
+	<div class="row">
+	  <div class="col-lg-12 text-left">
+	    <h2 class="mt-5">References</h2>
+
+		<ol>
+		  <li><a href="https://arxiv.org/abs/2302.10174">U. Ojha, Y. Li, Y. J. Lee. Towards Universal Fake Image Detectors that Generalize Across Generative Models (UnivFD). CVPR 2023.</a></li>
+		  <li><a href="https://arxiv.org/abs/2306.08571">M. Zhu et al. GenImage: A Million-Scale Benchmark for Detecting AI-Generated Image. NeurIPS 2023.</a></li>
+		  <li><a href="https://huggingface.co/datasets/nebula/GenImage-arrow">GenImage, Hugging Face mirror used in this project.</a></li>
+		  <li><a href="https://arxiv.org/abs/2103.00020">A. Radford et al. Learning Transferable Visual Models From Natural Language Supervision (CLIP). ICML 2021.</a></li>
+		  <li><a href="https://arxiv.org/abs/2106.09685">E. J. Hu et al. LoRA: Low-Rank Adaptation of Large Language Models. ICLR 2022.</a></li>
+		  <li><a href="https://arxiv.org/abs/2406.19435">S. Yan et al. A Sanity Check for AI-generated Image Detection (AIDE). ICLR 2025.</a></li>
+		  <li><a href="https://arxiv.org/abs/2403.17608">P. Grommelt et al. Fake or JPEG? Revealing Common Biases in Generated Image Detection Datasets. 2024.</a></li>
+		  <li><a href="https://arxiv.org/abs/2509.09172">C. Li et al. Bridging the Gap Between Ideal and Real-world Evaluation (RRDataset). ICCV 2025.</a></li>
+		  <li><a href="https://github.com/WisconsinAIVision/UniversalFakeDetect">UnivFD code (UniversalFakeDetect).</a></li>
+		  <li><a href="https://github.com/YassinZohair/Real_or_Rendered">Our code: github.com/YassinZohair/Real_or_Rendered</a></li>
+		</ol>
+	  </div>
+	</div>
+
+  </div>
+
+
+
+  <!-- Bootstrap core JavaScript -->
+  <script src="../vendor/jquery/jquery.slim.min.js"></script>
+  <script src="../vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
+
+</body>
+
+</html>
